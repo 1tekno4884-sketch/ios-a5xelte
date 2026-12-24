@@ -1,5 +1,19 @@
 Subject: ginna (Moto E 2020, SDM632): reuse the A5XELTE target with ginna addresses
 
+diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c
+index b751cb2..226ae22 100644
+--- a/osfmk/arm64/sleh.c
++++ b/osfmk/arm64/sleh.c
+@@ -1866,7 +1866,8 @@ sleh_irq(arm_saved_state_t *state)
+ 	extern void a5xelte_irq_eoi(uint32_t);
+ 	iar = a5xelte_irq_ack();
+ 	#define A5_IRQ_EOI(value) a5xelte_irq_eoi((uint32_t)(value))
+-	const uint32_t timer_intid = A5XELTE_VTIMER_INTID;
++	extern uint32_t a5_vtimer_intid;
++	const uint32_t timer_intid = a5_vtimer_intid;
+ #else
+ 	iar = __builtin_arm_rsr64("ICC_IAR1_EL1");
+ 	#define A5_IRQ_EOI(value) __builtin_arm_wsr64("ICC_EOIR1_EL1", (value))
 diff --git a/osfmk/arm64/start.s b/osfmk/arm64/start.s
 index f7a54ac..bd2657f 100644
 --- a/osfmk/arm64/start.s
@@ -139,10 +153,31 @@ index dcdbcf6..d5e8e46 100644
  		if (c == '\n') {
  			return;
 diff --git a/pexpert/arm/pe_fiq.c b/pexpert/arm/pe_fiq.c
-index 9b2e99f..15a5190 100644
+index 9b2e99f..d97aff5 100644
 --- a/pexpert/arm/pe_fiq.c
 +++ b/pexpert/arm/pe_fiq.c
-@@ -277,13 +277,13 @@ pe_init_fiq(void)
+@@ -227,6 +227,8 @@ pe_init_fiq()
+ /* Exynos7580 GIC-400: distributor and CPU interface, both non-secure Group 1. */
+ static vm_offset_t a5_gicd_base;
+ static vm_offset_t a5_gicc_base;
++/* From /arm-io/gic "virtual-timer-intid"; the constant is the phone default. */
++uint32_t a5_vtimer_intid = A5XELTE_VTIMER_INTID;
+ 
+ static uint32_t
+ a5_gic_read32(vm_offset_t base, unsigned int offset)
+@@ -271,19 +273,25 @@ pe_init_fiq(void)
+ 		panic("a5xelte: missing GICv2 reg in ADT");
+ 	}
+ 	const uint64_t *r = reg;
++	const void *intid;
++	unsigned int intid_size;
++	if (SecureDTGetProperty(entry, "virtual-timer-intid", &intid, &intid_size) == kSuccess &&
++	    intid_size >= 4) {
++		a5_vtimer_intid = *(const uint32_t *)intid;
++	}
+ 	vm_offset_t soc = pe_arm_get_soc_base_phys();
+ 	a5_gicd_base = ml_io_map(soc + r[0], r[1]);
+ 	a5_gicc_base = ml_io_map(soc + r[2], r[3]);
  	if (!a5_gicd_base || !a5_gicc_base) {
  		panic("a5xelte: cannot map GICv2");
  	}
@@ -150,12 +185,12 @@ index 9b2e99f..15a5190 100644
 +	/* A5XELTE_VTIMER_INTID is the virtual timer PPI; SGI 1 is the local self signal. */
  	a5_gic_write32(a5_gicd_base, 0x080,
 -	    a5_gic_read32(a5_gicd_base, 0x080) | (1U << 27) | (1U << 1));
-+	    a5_gic_read32(a5_gicd_base, 0x080) | (1U << A5XELTE_VTIMER_INTID) | (1U << 1));
++	    a5_gic_read32(a5_gicd_base, 0x080) | (1U << a5_vtimer_intid) | (1U << 1));
  	for (unsigned int i = 0; i < 32; i += 4) {
  		a5_gic_write32(a5_gicd_base, 0x400 + i, 0xa0a0a0a0U);
  	}
 -	a5_gic_write32(a5_gicd_base, 0x100, (1U << 27) | (1U << 1));
-+	a5_gic_write32(a5_gicd_base, 0x100, (1U << A5XELTE_VTIMER_INTID) | (1U << 1));
++	a5_gic_write32(a5_gicd_base, 0x100, (1U << a5_vtimer_intid) | (1U << 1));
  	a5_gic_write32(a5_gicc_base, 0x004, 0xff); /* GICC_PMR */
  	a5_gic_write32(a5_gicc_base, 0x008, 0);    /* GICC_BPR */
  	a5_gic_write32(a5_gicc_base, 0x000,
