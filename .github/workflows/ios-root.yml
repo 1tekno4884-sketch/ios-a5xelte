@@ -12,7 +12,7 @@ on:
     inputs:
       size_mb:
         description: HFSX volume size in MiB (must fit USERDATA, 21566 MiB on SM-G930F)
-        default: "20480"
+        default: "16384"
       ipsw_device:
         description: ipsw.me identifier of the userland source
         default: "iPhone10,3"
@@ -84,7 +84,7 @@ jobs:
           attach() { hdiutil attach -nobrowse -readonly -owners on "$1" | awk -F'\t' '/\/Volumes\// {print $NF}' | tail -1; }
           os=$(attach ipsw/os.dmg); sys=$(attach ipsw/systemos.dmg); app=$(attach ipsw/appos.dmg)
           echo "OS=$os SystemOS=$sys AppOS=$app"
-          hdiutil create -size "${{ inputs.size_mb || '20480' }}m" -type SPARSE -layout NONE \
+          hdiutil create -size "${{ inputs.size_mb || '16384' }}m" -type SPARSE -layout NONE \
             -fs "Case-sensitive Journaled HFS+" -volname IOSROOT root
           root=$(hdiutil attach -nobrowse -owners on root.sparseimage | awk -F'\t' '/\/Volumes\// {print $NF}' | tail -1)
           echo "root=$root"
@@ -118,5 +118,5 @@ jobs:
           set -euo pipefail
           tag="ios-root-${{ inputs.ios_version || '16.7.16' }}-${{ github.run_id }}"
           gh release create "$tag" root.img.gz.part* d22ap.adt walls.tar.gz SHA256SUMS \
-            --title "iOS ${{ inputs.ios_version || '16.7.16' }} root for herolte (${{ inputs.size_mb || '20480' }} MiB)" \
+            --title "iOS ${{ inputs.ios_version || '16.7.16' }} root for herolte (${{ inputs.size_mb || '16384' }} MiB)" \
             --notes "Apple software for personal use on the owner's device. Do not make this repository or release public."
