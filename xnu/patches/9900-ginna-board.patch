@@ -944,6 +944,24 @@ index fee06e2..eebfec5 100644
  	uint32_t wifi = 1, quiet = 1;                         /* herowifi=0: no Wi-Fi */
  	DTEntry node;
  	void const *prop = NULL;
+diff --git a/iokit/Kernel/arm/SweetCPU.cpp b/iokit/Kernel/arm/SweetCPU.cpp
+index b269868..dd865c8 100644
+--- a/iokit/Kernel/arm/SweetCPU.cpp
++++ b/iokit/Kernel/arm/SweetCPU.cpp
+@@ -94,8 +94,13 @@ SweetCPU::start(IOService *provider)
+ #if defined(HEROLTE)
+ 	/* Logical 0..3 = A53 MPIDR 0x100..0x103 (boot cluster), 4..7 = Mongoose
+ 	 * MPIDR 0x0..0x3, the order of the ADT /cpus nodes (mkadt_herolte.py). */
++#if defined(ARM64_BOARD_CONFIG_GINNA)
++	/* SDM632: logical 0..3 = MPIDR 0x0..0x3 (boot cluster), 4..7 = 0x100..0x103. */
++	uint32_t expected_mpidr = cpu->cpu_id < 4 ? cpu->cpu_id : 0x100 + cpu->cpu_id - 4;
++#else
+ 	uint32_t expected_mpidr = cpu->cpu_id < 4 ? A5XELTE_BOOT_MPIDR + cpu->cpu_id :
+ 	    cpu->cpu_id - 4;
++#endif
+ 	if (cpu->phys_id != expected_mpidr || topology->num_cpus > SWEET_SMP_MAX_CPUS) {
+ 		panic(CPU_PORT_NAME " CPU: unsupported topology cpu=%u mpidr=0x%x count=%u",
+ 		    cpu->cpu_id, cpu->phys_id, topology->num_cpus);
 diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
 index 2640ac4..c64be46 100644
 --- a/iokit/Kernel/arm/SweetFramebuffer.cpp
